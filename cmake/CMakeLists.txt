@@ -27,6 +27,9 @@ set(CMAKE_VISIBILITY_INLINES_HIDDEN TRUE)
 
 set_property(GLOBAL PROPERTY INTERPROCEDURAL_OPTIMIZATION TRUE)
 
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+# set(CMAKE_COLOR_DIAGNOSTICS ON)
+
 #######################################################################################################################
 # fix compat with cmake < 3.26
 
@@ -808,6 +811,103 @@ target_sources(carla-bridge-native
     $<$<BOOL:${CARLA_USE_JACK}>:../source/backend/engine/CarlaEngineJack.cpp>
     $<$<BOOL:${CARLA_USE_JACK}>:../source/backend/plugin/CarlaPluginJack.cpp>
 )
+
+######
+
+add_executable(carla-bridge-native-embed)
+
+set_common_target_properties(carla-bridge-native-embed)
+
+if(NOT ${CARLA_BUILD_FRAMEWORKS})
+  install(TARGETS carla-bridge-native-embed
+    RUNTIME DESTINATION ${CARLA_INSTALL_BINDIR}
+  )
+endif()
+
+target_compile_definitions(carla-bridge-native-embed
+  PRIVATE
+    BUILD_BRIDGE
+    CARLA_LIB_EXT="${CMAKE_SHARED_LIBRARY_SUFFIX}"
+)
+
+# FIXME
+target_compile_options(carla-bridge-native-embed
+  PRIVATE
+    $<$<C_COMPILER_ID:GNU>:-Wno-format-truncation>
+    $<$<C_COMPILER_ID:GNU>:-Wno-stringop-overflow>
+    $<$<C_COMPILER_ID:GNU>:-Wno-unused-but-set-variable>
+    $<$<STREQUAL:${CMAKE_C_COMPILER_FRONTEND_VARIANT},GNU>:-Wno-unused-parameter>
+)
+
+target_include_directories(carla-bridge-native-embed
+  PRIVATE
+    ../source
+    ../source/backend
+    ../source/backend/engine
+    ../source/backend/plugin
+    ../source/includes
+    ../source/modules
+    ../source/utils
+)
+
+target_link_libraries(carla-bridge-native-embed
+  PRIVATE
+    carla-audio-decoder
+    carla-jackbridge
+    carla-lilv
+    carla-native-plugins
+    carla-rtmempool
+    carla-sfzero
+    carla-water
+    $<$<BOOL:${CARLA_ENABLE_JSFX}>:carla-ysfx>
+    carla-zita-resampler
+  PUBLIC
+    PkgConfig::FLUIDSYNTH
+    PkgConfig::LIBLO
+    PkgConfig::LIBMAGIC
+    PkgConfig::X11
+    $<$<BOOL:${APPLE}>:$<LINK_LIBRARY:FRAMEWORK,Cocoa.framework>>
+    ${CARLA_PTHREADS}
+)
+
+target_sources(carla-bridge-native-embed
+  PRIVATE
+    ../source/bridges-plugin/CarlaBridgePluginEmbed.cpp
+    ../source/bridges-plugin/PluginHostWindow.cpp
+    ../source/backend/CarlaStandalone.cpp
+    ../source/backend/engine/CarlaEngine.cpp
+    ../source/backend/engine/CarlaEngineBridge.cpp
+    ../source/backend/engine/CarlaEngineClient.cpp
+    ../source/backend/engine/CarlaEngineDummy.cpp
+    ../source/backend/engine/CarlaEngineData.cpp
+    ../source/backend/engine/CarlaEngineGraph.cpp
+    ../source/backend/engine/CarlaEngineInternal.cpp
+    ../source/backend/engine/CarlaEnginePorts.cpp
+    ../source/backend/engine/CarlaEngineRunner.cpp
+    ../source/backend/plugin/CarlaPlugin.cpp
+    ../source/backend/plugin/CarlaPluginBridge.cpp
+    ../source/backend/plugin/CarlaPluginInternal.cpp
+    ../source/backend/plugin/CarlaPluginAU.cpp
+    ../source/backend/plugin/CarlaPluginCLAP.cpp
+    ../source/backend/plugin/CarlaPluginFluidSynth.cpp
+    ../source/backend/plugin/CarlaPluginJSFX.cpp
+    ../source/backend/plugin/CarlaPluginLADSPADSSI.cpp
+    ../source/backend/plugin/CarlaPluginLV2.cpp
+    ../source/backend/plugin/CarlaPluginNative.cpp
+    ../source/backend/plugin/CarlaPluginSFZero.cpp
+    ../source/backend/plugin/CarlaPluginVST2.cpp
+    ../source/backend/plugin/CarlaPluginVST3.cpp
+    $<$<BOOL:${CARLA_USE_JACK}>:../source/backend/engine/CarlaEngineJack.cpp>
+    $<$<BOOL:${CARLA_USE_JACK}>:../source/backend/plugin/CarlaPluginJack.cpp>
+)
+
+find_package(SDL2 QUIET)
+
+  message("Using SDL2 from find_package")
+  message("SDL2_INCLUDE_DIRS " ${SDL2_INCLUDE_DIRS})
+  message("SDL2_LIBRARIES " ${SDL2_LIBRARIES})
+  target_include_directories(carla-bridge-native-embed PRIVATE ${SDL2_INCLUDE_DIRS})
+  target_link_libraries(carla-bridge-native-embed PRIVATE SDL2::SDL2)
 
 #######################################################################################################################
 # carla bridge-lv2-gtk2
